@@ -439,7 +439,7 @@ private:
     void updateFrim();
     int32_t zoneIndex = 0;
 
-    void dumpClips( const FlashPlayer::Clip &clip, const std::string &path, int32_t depth );
+    void dumpClips( const FlashPlayer::Clip &clip, const FlashDefinitions &definitions, const std::string &path, int32_t depth );
     // GAUGES.vmf and the car gauge bank.
     struct NeedleTable { // AddHud: piecewise linear value -> angle (FUN_00968fe0)
         std::vector<float> Values, Angles;
@@ -452,16 +452,28 @@ private:
     std::unordered_map<std::string, NeedleTable> needleTables;
     GPUTexture *pDialTexture = nullptr;   // ext_rpm.2db
     GPUTexture *pNeedleTexture = nullptr; // needle.2db
+    // The interior cluster's dials (int_kmh / int_mph.2db — the unit picks the
+    // one — and int_rpm.2db): the movie's c_int_sp / c_int_rpm are transparent
+    // placeholders the retail exe draws these onto, like c_ext above.
+    GPUTexture *pIntSpeedTexture[2] = { nullptr, nullptr };
+    GPUTexture *pIntRpmTexture = nullptr;
     float needleAngle = 0.0f;
-    // Angles (degrees) of the 3D cockpit needles, mapped from the car's
-    // `interior_kmh` / `interior_mph` / `interior_rpm` tables. GMFreeRide feeds
-    // them to CinematicCar::setDashboardNeedles: the interior model's needle
-    // meshes are real nodes (docs/re/needles_spec.md).
+    // Angles (degrees) of the interior cluster's needles, mapped from the car's
+    // `interior_kmh` / `interior_mph` / `interior_rpm` tables. The GAUGES
+    // movie's compteur_int needles draw from them (the retail exe rotates the
+    // same aiguille sprites), and GMFreeRide feeds them to
+    // CinematicCar::setDashboardNeedles: the interior model's needle meshes are
+    // real nodes (docs/re/needles_spec.md).
     float interiorSpeedNeedleAngle = 0.0f;
     float interiorRpmNeedleAngle = 0.0f;
     bool loadGaugeBank( const std::string &hudFileName );
     void updateGauges();
     void drawGaugeTextures( Renderer2D &renderer, bool bDial );
+    // One dial texture over a placeholder rect clip (c_ext, c_int_sp, c_int_rpm),
+    // and one needle texture over its aiguille clip rotated by the table angle.
+    void drawDialTexture( Renderer2D &renderer, const char *pDialPath, GPUTexture *pTexture );
+    void drawNeedleTexture( Renderer2D &renderer, const char *pNeedlePath, const char *pClusterPath, GPUTexture *pTexture,
+                            float angleDeg );
     void beginGaugeStage( Renderer2D &renderer ) const;
     // The stage destination rect of a movie's screen ratio mode: the gauge dial
     // and the radio station art draw their own textures over a Flash stage.

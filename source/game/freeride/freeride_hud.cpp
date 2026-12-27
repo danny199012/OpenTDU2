@@ -217,7 +217,7 @@ bool FreeRideHud::load( const std::string &hudFileName ) {
         hud.setClipVisible( "/helpmore", false );
         hud.setClipVisible( "/help_system", false );
         if ( CmdLine::HasArg( "-dumphud" ) ) {
-            dumpClips( *hud.getRoot(), "", 0 );
+            dumpClips( *hud.getRoot(), hud.getDefinitions(), "", 0 );
             // The root timeline itself (its per-frame placements are what the
             // playing root re-applies).
             {
@@ -333,6 +333,9 @@ bool FreeRideHud::load( const std::string &hudFileName ) {
             // FUN_00d7fbe0 is not followed].
             gauges.gotoLabel( "/", "on", true );
             loadGaugeBank( hudFileName );
+            if ( CmdLine::HasArg( "-dumphud" ) ) {
+                dumpClips( *gauges.getRoot(), gaugeDefinitions, "", 0 );
+            }
         }
     } else {
         OTDU_LOG_WARN( "FreeRideHud: GAUGES movie (frontend/hires/gauges.bnk) not found: placeholder gauge [INF]\n" );
@@ -389,6 +392,8 @@ void FreeRideHud::unload() {
     }
     gaugeBank.unload();
     pDialTexture = pNeedleTexture = nullptr;
+    pIntSpeedTexture[0] = pIntSpeedTexture[1] = nullptr;
+    pIntRpmTexture = nullptr;
     releaseRadioIcon();
     needleTables.clear();
     goalTimer = -1.0f;
@@ -417,7 +422,7 @@ void FreeRideHud::unload() {
     raceTimerText_.clear();
 }
 
-void FreeRideHud::dumpClips( const FlashPlayer::Clip &clip, const std::string &path, int32_t depth ) {
+void FreeRideHud::dumpClips( const FlashPlayer::Clip &clip, const FlashDefinitions &definitions, const std::string &path, int32_t depth ) {
     for ( const auto &entry : clip.DisplayList ) {
         const FlashPlayer::Instance &instance = *entry.second;
         const std::string name = instance.Name.empty() ? "#" + std::to_string( instance.Depth ) : instance.Name;
@@ -430,14 +435,14 @@ void FreeRideHud::dumpClips( const FlashPlayer::Clip &clip, const std::string &p
         // authored text is the variable name in the Eden convention) and a
         // frame-swapped sprite (logos, icons) places one child per frame —
         // both are what the game drives.
-        if ( hud.getDefinitions().getType( instance.CharacterId ) == eFlashCharacterType::CT_EditText ) {
-            if ( const FlashEditText *pText = hud.getDefinitions().getEditText( instance.CharacterId ) ) {
+        if ( definitions.getType( instance.CharacterId ) == eFlashCharacterType::CT_EditText ) {
+            if ( const FlashEditText *pText = definitions.getEditText( instance.CharacterId ) ) {
                 OTDU_LOG_INFO( "HUD %s/%s EDITTEXT var '%s' text '%s'\n", path.c_str(), name.c_str(),
                                pText->VariableName.c_str(), pText->Text.c_str() );
             }
         }
-        if ( hud.getDefinitions().getType( instance.CharacterId ) == eFlashCharacterType::CT_Shape ) {
-            if ( const FlashShape *pShape = hud.getDefinitions().getShape( instance.CharacterId ) ) {
+        if ( definitions.getType( instance.CharacterId ) == eFlashCharacterType::CT_Shape ) {
+            if ( const FlashShape *pShape = definitions.getShape( instance.CharacterId ) ) {
                 OTDU_LOG_INFO( "HUD %s/%s SHAPE bounds (%.1f..%.1f, %.1f..%.1f) px fills %zu\n", path.c_str(), name.c_str(),
                                pShape->XMin / 20.0f, pShape->XMax / 20.0f, pShape->YMin / 20.0f, pShape->YMax / 20.0f,
                                pShape->Fills.size() );
@@ -472,7 +477,7 @@ void FreeRideHud::dumpClips( const FlashPlayer::Clip &clip, const std::string &p
             }
         }
         if ( instance.pClip && depth < 4 ) {
-            dumpClips( *instance.pClip, path + "/" + name, depth + 1 );
+            dumpClips( *instance.pClip, definitions, path + "/" + name, depth + 1 );
         }
     }
 }
@@ -674,7 +679,7 @@ void FreeRideHud::showBackOnTrack( float progress, bool bLocked ) {
                     // the walk's own recursion limit (4) reaches the fills of
                     // the badge art from the anim path.
                     if ( FlashPlayer::Clip *pWalk = hud.findClip( pDumpPath ) ) {
-                        dumpClips( *pWalk, pDumpPath, 0 );
+                        dumpClips( *pWalk, hud.getDefinitions(), pDumpPath, 0 );
                     }
                 }
             }
@@ -887,7 +892,7 @@ void FreeRideHud::showCarMenu( bool bVisible, bool bHasHood, bool bHasWindows, b
         OTDU_LOG_WARN( "FreeRideHud: '%s' has no 'open' label\n", kPath );
     }
     if ( CmdLine::HasArg( "-dumphud" ) ) {
-        dumpClips( *hud.findClip( kPath ), kPath, 3 );
+        dumpClips( *hud.findClip( kPath ), hud.getDefinitions(), kPath, 3 );
     }
 }
 
@@ -1199,7 +1204,7 @@ void FreeRideHud::showEnterSpot( const char *pSpotKind, const std::string &text,
         if ( !bDumped ) {
             bDumped = true;
             if ( FlashPlayer::Clip *pEnter = hud.findClip( "/HUD/enter" ) ) {
-                dumpClips( *pEnter, "/HUD/enter", 2 );
+                dumpClips( *pEnter, hud.getDefinitions(), "/HUD/enter", 2 );
             }
         }
     }
@@ -1429,7 +1434,7 @@ void FreeRideHud::setWorldMarkers( const WorldMarker *pMarkers, int32_t count ) 
     static uint32_t markerCalls = 0;
     if ( CmdLine::HasArg( "-logmarkers" ) && count > 0 && ++markerCalls == 30 ) {
         if ( FlashPlayer::Clip *pClone = hud.findClip( "/HUD/wm0" ) ) {
-            dumpClips( *pClone, "/HUD/wm0", 0 );
+            dumpClips( *pClone, hud.getDefinitions(), "/HUD/wm0", 0 );
         } else {
             OTDU_LOG_INFO( "FreeRideHud: /HUD/wm0 not found\n" );
         }
@@ -1774,10 +1779,10 @@ void FreeRideHud::setRaceHud( const RaceHud &race ) {
                 }
                 if ( CmdLine::HasArg( "-dumphud" ) ) {
                     if ( const FlashPlayer::Clip *pClip = hud.findClip( "/HUD/time_out" ) ) {
-                        dumpClips( *pClip, "/HUD/time_out", 4 );
+                        dumpClips( *pClip, hud.getDefinitions(), "/HUD/time_out", 4 );
                     }
                     if ( const FlashPlayer::Clip *pClip = hud.findClip( "/HUD/time_cd" ) ) {
-                        dumpClips( *pClip, "/HUD/time_cd", 2 );
+                        dumpClips( *pClip, hud.getDefinitions(), "/HUD/time_cd", 2 );
                     }
                 }
             } else if ( !bNear ) {
@@ -1870,14 +1875,14 @@ void FreeRideHud::setRacePosition( int32_t position, int32_t racers ) {
         }
         OTDU_LOG_INFO( "FreeRideHud: race position open (%d of %d)\n", position, racers );
         if ( CmdLine::HasArg( "-dumphud" ) ) {
-            dumpClips( *hud.findClip( "/HUD/position" ), "/HUD/position", 3 );
+            dumpClips( *hud.findClip( "/HUD/position" ), hud.getDefinitions(), "/HUD/position", 3 );
         }
     }
     static int32_t dumpFrames = 0;
     if ( CmdLine::HasArg( "-dumphud" ) && ++dumpFrames == 120 ) {
         const FlashPlayer::Clip *pClip = hud.findClip( "/HUD/position" );
         OTDU_LOG_INFO( "FreeRideHud: /HUD/position visible %d\n", pClip != nullptr && pClip->pInstance != nullptr && pClip->pInstance->bVisible ? 1 : 0 );
-        dumpClips( *pClip, "/HUD/position", 3 );
+        dumpClips( *pClip, hud.getDefinitions(), "/HUD/position", 3 );
     }
     if ( position != racePositionShown_ || racers != raceRacersShown_ ) {
         racePositionShown_ = position;
@@ -3319,9 +3324,14 @@ bool FreeRideHud::loadGaugeBank( const std::string &hudFileName ) {
     TextureCache &textures = gpRender->getTextureCache();
     textures.loadBankTextures( gaugeBank, gaugeBank.getPath().c_str() );
     // Exterior view: ext_rpm dial, needle.2db [INF: texture by file name;
-    // the FUN_0096fa50 arguments are not recovered].
+    // the FUN_0096fa50 arguments are not recovered]. The interior cluster:
+    // int_kmh / int_mph (the unit picks one) and int_rpm — the movie's
+    // c_int_sp / c_int_rpm are transparent placeholders these are drawn onto.
     pDialTexture = textures.find( gaugeBank.getPath().c_str(), "ext_rpm" );
     pNeedleTexture = textures.find( gaugeBank.getPath().c_str(), "needle" );
+    pIntSpeedTexture[0] = textures.find( gaugeBank.getPath().c_str(), "int_kmh" );
+    pIntSpeedTexture[1] = textures.find( gaugeBank.getPath().c_str(), "int_mph" );
+    pIntRpmTexture = textures.find( gaugeBank.getPath().c_str(), "int_rpm" );
     // hud.ini [HUD]: Style "<label>"; AddHud "<name>" v0 v1 a0 a1 [v a]...
     // (FUN_0096f720 needs more than 4 tokens; FUN_0096f670: N = (tokens -
     // 1) / 2 points: (t1, t3), (t5, t6), (t7, t8), (t9, t10), last = (t2, t4)).
@@ -3429,8 +3439,13 @@ void FreeRideHud::updateGauges() {
     gauges.setClipVisible( "/HUD/speed_cokpit_sh", bCockpit );
     gauges.setClipVisible( "/HUD/compteur_ext", !bCockpit && !bInterior );
     gauges.setClipVisible( "/HUD/compteur_int", !bCockpit && bInterior );
-    // The aiguille is drawn here with the bank needle (hidden in the movie).
+    // The aiguilles are drawn here with the bank needle (hidden in the movie):
+    // the exterior one, and the interior cluster's two — their movie bitmaps
+    // are the swap-me checkers the retail exe replaces (FUN_009667a0), which
+    // the port never does, so left visible they draw as magenta strips.
     gauges.setClipVisible( "/HUD/compteur_ext/aiguille", false );
+    gauges.setClipVisible( "/HUD/compteur_int/aiguille_speed", false );
+    gauges.setClipVisible( "/HUD/compteur_int/aiguille_rpm", false );
     // FUN_00964ef0 snapshot: gear char (car+0x250: 0 'R', 1 'N', 2.. '1'..),
     // speed x 3.6 (int), rpm = rad/s x 30 / pi.
     char gear[4] = { 'N', 0, 0, 0 };
@@ -3646,43 +3661,124 @@ void FreeRideHud::drawRadioIcon( Renderer2D &renderer ) {
 }
 
 void FreeRideHud::drawGaugeTextures( Renderer2D &renderer, bool bDial ) {
-    if ( !gauges.isLoaded() || ( bDial ? pDialTexture : pNeedleTexture ) == nullptr ) {
+    if ( !gauges.isLoaded() ) {
         return;
     }
+    // The visible cluster: the exterior one (chase / bumper) or the interior
+    // dual dial (mode 22 / 42, FUN_00966ed0's compteur_int). Both draw the
+    // same way — the bank textures over the movie's placeholder rects, then
+    // (after the movie's digits) the needles over the movie.
     FlashPlayer::Clip *pExterior = gauges.findClip( "/HUD/compteur_ext" );
-    if ( pExterior == nullptr || pExterior->pInstance == nullptr || !pExterior->pInstance->bVisible ) {
+    const bool bExterior = pExterior != nullptr && pExterior->pInstance != nullptr && pExterior->pInstance->bVisible;
+    FlashPlayer::Clip *pInterior = gauges.findClip( "/HUD/compteur_int" );
+    const bool bInterior = pInterior != nullptr && pInterior->pInstance != nullptr && pInterior->pInstance->bVisible;
+    if ( bDial ) {
+        if ( bExterior ) {
+            drawDialTexture( renderer, "/HUD/compteur_ext/c_ext", pDialTexture );
+        }
+        if ( bInterior ) {
+            // The speed dial follows the unit system (int_kmh / int_mph), the
+            // rpm dial does not — the two dials are the "dual dial".
+            drawDialTexture( renderer, "/HUD/compteur_int/c_int_sp", pIntSpeedTexture[IsImperialUnits() ? 1 : 0] );
+            drawDialTexture( renderer, "/HUD/compteur_int/c_int_rpm", pIntRpmTexture );
+        }
+        return;
+    }
+    if ( bExterior ) {
+        drawNeedleTexture( renderer, "/HUD/compteur_ext/aiguille", "/HUD/compteur_ext", pNeedleTexture, needleAngle );
+    }
+    if ( bInterior ) {
+        drawNeedleTexture( renderer, "/HUD/compteur_int/aiguille_speed", "/HUD/compteur_int", pNeedleTexture,
+                           interiorSpeedNeedleAngle );
+        drawNeedleTexture( renderer, "/HUD/compteur_int/aiguille_rpm", "/HUD/compteur_int", pNeedleTexture,
+                           interiorRpmNeedleAngle );
+    }
+}
+
+void FreeRideHud::drawDialTexture( Renderer2D &renderer, const char *pDialPath, GPUTexture *pTexture ) {
+    if ( pTexture == nullptr ) {
         return;
     }
     FlashMatrix matrix;
     uint16_t character = 0;
-    if ( !clipMatrix( bDial ? "/HUD/compteur_ext/c_ext" : "/HUD/compteur_ext/aiguille", matrix, character ) ) {
+    if ( !clipMatrix( pDialPath, matrix, character ) ) {
         return;
     }
+    // Shapes of the sprite (frame 0, nested sprites included): the dial
+    // placeholder's bounds are the rect the texture fills.
+    float boundsMin[2] = { 1e9f, 1e9f }, boundsMax[2] = { -1e9f, -1e9f };
     FlashMatrix stageToCanvas;
     stageToCanvas.A = stageToCanvas.D = 1.0f / 20.0f;
-    if ( !bDial ) {
-        // _rotation of the aiguille (FUN_00968d60, vfunc +0x90) [INF:
-        // degrees, clockwise, the placement scale kept].
-        FlashPlayer::Clip *pNeedle = gauges.findClip( "/HUD/compteur_ext/aiguille" );
-        const FlashMatrix &base = pNeedle->pInstance->Matrix;
-        const float sx = std::sqrt( base.A * base.A + base.B * base.B );
-        const float sy = std::sqrt( base.C * base.C + base.D * base.D );
-        const float angle = needleAngle * kDegToRad;
-        FlashMatrix rotated = base;
-        rotated.A = sx * std::cos( angle );
-        rotated.B = sx * std::sin( angle );
-        rotated.C = -sy * std::sin( angle );
-        rotated.D = sy * std::cos( angle );
-        FlashMatrix parent;
-        if ( !clipMatrix( "/HUD/compteur_ext", parent, character ) ) {
+    std::function<void( uint16_t, const FlashMatrix & )> visit = [&]( uint16_t id, const FlashMatrix &m ) {
+        if ( const FlashShape *pShape = gaugeDefinitions.getShape( id ) ) {
+            const FlashMatrix toCanvas = stageToCanvas * m;
+            for ( const FlashShapeMesh &mesh : pShape->Meshes ) {
+                for ( uint32_t index : mesh.Indices ) {
+                    float x, y;
+                    toCanvas.transform( mesh.Positions[index * 2], mesh.Positions[index * 2 + 1], x, y );
+                    boundsMin[0] = Min( boundsMin[0], x );
+                    boundsMin[1] = Min( boundsMin[1], y );
+                    boundsMax[0] = Max( boundsMax[0], x );
+                    boundsMax[1] = Max( boundsMax[1], y );
+                }
+            }
             return;
         }
-        matrix = parent * rotated;
-        character = pNeedle->pInstance->CharacterId;
+        if ( const FlashTimeline *pSprite = gaugeDefinitions.getSprite( id ) ) {
+            if ( pSprite->Frames.empty() ) {
+                return;
+            }
+            for ( const FlashControlTag &tag : pSprite->Frames[0] ) {
+                if ( tag.Type == eFlashControlType::CT_Place && tag.Place.bHasCharacter ) {
+                    visit( tag.Place.CharacterId, m * tag.Place.Matrix );
+                }
+            }
+        }
+    };
+    visit( character, matrix );
+    if ( boundsMax[0] <= boundsMin[0] ) {
+        return;
     }
-    // Shapes of the sprite (frame 0, nested sprites included).
+    beginGaugeStage( renderer );
+    // FUN_009661b0: the dial texture on the placeholder rectangle, UV (0, 0)
+    // - (1, 1) above 640 pixels wide (DAT_00f90bbc) [CODE].
+    renderer.drawQuad( pTexture, Rect2D( boundsMin[0], boundsMin[1], boundsMax[0] - boundsMin[0], boundsMax[1] - boundsMin[1] ),
+                       Rect2D( 0.0f, 0.0f, 1.0f, 1.0f ), 0xffffffffu );
+    renderer.end();
+}
+
+void FreeRideHud::drawNeedleTexture( Renderer2D &renderer, const char *pNeedlePath, const char *pClusterPath,
+                                     GPUTexture *pTexture, float angleDeg ) {
+    if ( pTexture == nullptr ) {
+        return;
+    }
+    FlashPlayer::Clip *pNeedle = gauges.findClip( pNeedlePath );
+    if ( pNeedle == nullptr || pNeedle->pInstance == nullptr ) {
+        return;
+    }
+    FlashMatrix matrix;
+    uint16_t character = 0;
+    if ( !clipMatrix( pClusterPath, matrix, character ) ) {
+        return;
+    }
+    // _rotation of the aiguille (FUN_00968d60, vfunc +0x90) [INF:
+    // degrees, clockwise, the placement scale kept].
+    const FlashMatrix &base = pNeedle->pInstance->Matrix;
+    const float sx = std::sqrt( base.A * base.A + base.B * base.B );
+    const float sy = std::sqrt( base.C * base.C + base.D * base.D );
+    const float angle = angleDeg * kDegToRad;
+    FlashMatrix rotated = base;
+    rotated.A = sx * std::cos( angle );
+    rotated.B = sx * std::sin( angle );
+    rotated.C = -sy * std::sin( angle );
+    rotated.D = sy * std::cos( angle );
+    matrix = matrix * rotated;
+    character = pNeedle->pInstance->CharacterId;
+    // Shapes of the sprite (frame 0, nested sprites included), the fill UVs
+    // kept — the bank needle replaces the whole bitmap.
     std::vector<Vertex2D> vertices;
-    float boundsMin[2] = { 1e9f, 1e9f }, boundsMax[2] = { -1e9f, -1e9f };
+    FlashMatrix stageToCanvas;
+    stageToCanvas.A = stageToCanvas.D = 1.0f / 20.0f;
     std::function<void( uint16_t, const FlashMatrix & )> visit = [&]( uint16_t id, const FlashMatrix &m ) {
         if ( const FlashShape *pShape = gaugeDefinitions.getShape( id ) ) {
             const FlashMatrix toCanvas = stageToCanvas * m;
@@ -3692,13 +3788,8 @@ void FreeRideHud::drawGaugeTextures( Renderer2D &renderer, bool bDial ) {
                     const float x = mesh.Positions[index * 2], y = mesh.Positions[index * 2 + 1];
                     Vertex2D vertex;
                     toCanvas.transform( x, y, vertex.X, vertex.Y );
-                    boundsMin[0] = Min( boundsMin[0], vertex.X );
-                    boundsMin[1] = Min( boundsMin[1], vertex.Y );
-                    boundsMax[0] = Max( boundsMax[0], vertex.X );
-                    boundsMax[1] = Max( boundsMax[1], vertex.Y );
                     float fx = 0.0f, fy = 0.0f;
                     fill.InverseMatrix.transform( x, y, fx, fy );
-                    // The bank texture replaces the whole bitmap.
                     vertex.U = fx / Max( fill.BitmapWidth, 1.0f );
                     vertex.V = fy / Max( fill.BitmapHeight, 1.0f );
                     vertex.Color = 0xffffffffu;
@@ -3721,17 +3812,11 @@ void FreeRideHud::drawGaugeTextures( Renderer2D &renderer, bool bDial ) {
         }
     };
     visit( character, matrix );
-    beginGaugeStage( renderer );
-    if ( bDial ) {
-        // FUN_009661b0: the dial texture on the c_ext rectangle, UV (0, 0)
-        // - (1, 1) above 640 pixels wide (DAT_00f90bbc) [CODE].
-        if ( boundsMax[0] > boundsMin[0] ) {
-            renderer.drawQuad( pDialTexture, Rect2D( boundsMin[0], boundsMin[1], boundsMax[0] - boundsMin[0], boundsMax[1] - boundsMin[1] ),
-                               Rect2D( 0.0f, 0.0f, 1.0f, 1.0f ), 0xffffffffu );
-        }
-    } else if ( !vertices.empty() ) {
-        renderer.drawTriangles( pNeedleTexture, vertices.data(), static_cast<uint32_t>( vertices.size() ) );
+    if ( vertices.empty() ) {
+        return;
     }
+    beginGaugeStage( renderer );
+    renderer.drawTriangles( pTexture, vertices.data(), static_cast<uint32_t>( vertices.size() ) );
     renderer.end();
 }
 void FreeRideHud::addTracePoint( float x, float z ) {

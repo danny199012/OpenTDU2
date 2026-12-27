@@ -317,6 +317,16 @@ follow stiffness (1/s); fov lerps 45° → 65° from 0 to 150 km/h.
   GAUGES); odometer → `/:Km` / `/:Centaine` (FUN_00968ef0).
 - Visibility (FUN_00966ed0) by the camera mode (camera +0x2e8): 22 / 42 → compteur_int, 23 / 43 → speed_cokpit(_sh),
   else compteur_ext (California chase mode 20 → compteur_ext). HUD/minimap from mode+0x254c.
+- Port (2026-12-27): the draw-callback half is native (`drawGaugeTextures` + `drawDialTexture` /
+  `drawNeedleTexture`): the dial textures quad onto the placeholder rects and the needles draw with
+  `needle.2db` rotated by the AddHud tables — for **both** clusters (the interior one was missing: its
+  `c_int_*` stayed invisible and the needles drew their unswapped movie bitmaps, `fla_0011` — the
+  artists' magenta swap-me checker — as two strips over the car; `updateGauges` now hides
+  `compteur_int/aiguille_speed` + `aiguille_rpm` like the exterior one). The speed dial picks
+  `int_kmh` / `int_mph` by the unit system, the needle angles are the `interior_*` tables
+  (`interiorSpeedNeedleAngle` / `interiorRpmNeedleAngle`, degrees). Evidence
+  `docs/images/gauge_interior_dual_dial_after.webp` (mode 22, before: `gauge_interior_strips_before.webp`).
+  The compteur_int Style goto (FUN_0096f8c0) already stopped it on the car's own frame.
 - DASHBRD (256x256, AddFlashMovie flag 1; labels per car, `speed`, `gauge`, `led1..6`, `/:SpeedInteger`,
   `/:Distance`, `/:Gear`) is the in-car dashboard screen [INF: rendered into a texture of the cockpit]; not used by
   the chase view, not implemented.

@@ -4,6 +4,35 @@ One directory, one repo, one agent at a time (`WORKSPACES.md`): **every agent
 appends its entry at the top of this file**, newest first, in the
 
 
+## Session 2026-12-27, interior dual dial (`main`)
+
+Owner: *"in 1 of the camera views there's meant to be like a dual dial that doesn't seem to be working properly and doesn't show any dial just 2 random strips please can you fix this thanks."* (No build id given; reproduced on build 514.)
+
+### Reproduced
+    build-main\bin\opentdu2-main.exe -game C:\TDU2-Gamedata\TestDrive2 -userdata C:\temp\otdu2-ach-userdata -gm FREERIDE -skipcine -nopad -fixedtimestep -logcameras
+    -autoplay "240:press=camera;300:shot=_cam1.ppm;360:press=camera;420:shot=_cam2.ppm;480:press=camera;540:shot=_cam3.ppm;600:press=camera;660:shot=_cam4.ppm" -exitframe 840
+The cycle (car 387, California): 21 -> 20 -> 23 -> 24 -> 22. **Mode 22** (the interior camera, `0x16`) drew two magenta/green checker strips over the car where the `compteur_int` dual dial (speed + rpm) belongs (`docs/images/gauge_interior_strips_before.webp`). Chase (20/21), cockpit (23) and bumper (24) were fine.
+
+### What changed
+- The cause: `freeride_hud.cpp` implemented the retail's draw-callback law (freeride_spec 4b: the dial textures quad onto the movie's placeholder rects, `needle.2db` replaces the aiguille bitmap, FUN_009661b0/FUN_00966070/FUN_009667a0) **for the exterior cluster only**. In `compteur_int` the `c_int_sp` / `c_int_rpm` placeholders are fully-transparent solids (invisible -> "no dial") and the needles kept their movie bitmaps — `fla_0011`, the artists' magenta swap-me checker — drawn wherever the car's frame put them ("2 random strips"). `-dumphud` (now also dumps the gauges movie: `dumpClips` takes the definitions) showed the structure: char 3 placeholder rects (solid `000099ff` a0), needle sprites 271 -> 13 -> shape 12 with bitmap fill 11 (128x32, UV 1x1).
+- `updateGauges` hides `compteur_int/aiguille_speed` + `aiguille_rpm` like the exterior aiguille already was.
+- `drawGaugeTextures` refactored into `drawDialTexture(rect path, texture)` + `drawNeedleTexture(needle path, cluster path, texture, angle)` and dispatches to the visible cluster: `int_kmh`/`int_mph` (by `IsImperialUnits()`) onto `c_int_sp`, `int_rpm` onto `c_int_rpm`, the needles rotated by the `interior_*` tables (`interiorSpeedNeedleAngle` / `interiorRpmNeedleAngle` — previously computed for the 3D needles and unused). The needle helper null-checks `findClip` (the old code dereferenced blindly).
+
+### Ruled out (with the test that ruled it out)
+- "compteur_int plays through its 1381 per-car frames" — it does not: `loadGaugeBank`'s Style goto (FUN_0096f8c0, `hud.ini` `Style "California"` = the frame label) already stops it on the car's own frame. A redundant per-car goto I added first was removed.
+- "The needle placements are degenerate (scale 0)" — the dump's `scale (0.00, 0.00)` is a **90° rotation**: A/D of a rotated matrix are 0 while B/C carry the scale. The strips' shape (a 128x32 needle rotated vertical) confirmed it.
+- The strips being the engine's missing-texture checker — the engine's checker (`OTDU_Checker`) is grey; the magenta/green art is the texture itself (`fla_0011`), decoded from the extracted bank.
+
+### Verified
+- Mode 22 after the fix: the dual dial renders — speed (km/h) + rpm dials with the bank needle at idle, the digits and odometer between (`docs/images/gauge_interior_dual_dial_after.webp`).
+- Chase (20/21), cockpit (23) and bumper (24) pixel-checked unchanged (the exterior dial is the same recipe, refactored only).
+- `check-build` OK; `build 515 (860887b8) · main` at fix time.
+
+### Not done / next
+- The dials draw with the texture's own alpha (glass over the world) — plausible per the retail look, owner to confirm in play.
+- The interior needle angles still have no 3D consumer (`CinematicCar::setDashboardNeedles`, needles_spec) — the movie draw uses them now; the 3D dashboard needles are a separate step.
+- The mph dial + `interior_mph` table were not exercised headlessly (metric default): `-imperial` + a shot is the one-command check.
+
 ## Session 2026-12-27, Steam achievements (`main`)
 
 Owner: *"I was hoping you could start adding achievements to the game based off steam release and there icons please … I have open bully which recently got achievements added I want to try keep to that similar styling for toast pop ups I added a reference thanks but don't need the gamerscore added to it just the achievement, name, description and icon."* The reference image is Bully: Anniversary Edition's toast. Spec: `docs/re/achievements_spec.md`.
