@@ -676,6 +676,43 @@ void LoadProfile() {
                 profile.TakenPhotos.push_back( static_cast<uint32_t>( id ) );
                 pText = *pEnd == ',' ? pEnd + 1 : pEnd;
             }
+        } else if ( key == "achievements" ) {
+            // The unlocked achievement ids (achievements.h), comma separated.
+            size_t at = 0;
+            while ( at < value.size() ) {
+                size_t end = value.find( ',', at );
+                if ( end == std::string::npos ) {
+                    end = value.size();
+                }
+                if ( end > at ) {
+                    profile.AchievementsDone.push_back( value.substr( at, end - at ) );
+                }
+                at = end + 1;
+            }
+        } else if ( key == "km_driven" ) {
+            profile.Ach.KmDriven = static_cast<float>( atof( value.c_str() ) );
+        } else if ( key == "cockpit_km" ) {
+            profile.Ach.CockpitKm = static_cast<float>( atof( value.c_str() ) );
+        } else if ( key == "money_spent" ) {
+            profile.Ach.MoneySpent = strtoll( value.c_str(), nullptr, 10 );
+        } else if ( key == "clothes_changes" ) {
+            profile.Ach.ClothesChanges = number;
+        } else if ( key == "missions_done" ) {
+            profile.Ach.MissionsDone = number;
+        } else if ( key == "impacts" ) {
+            profile.Ach.Impacts = number;
+        } else if ( key == "frim_banked" ) {
+            profile.Ach.FrimBanked = number;
+        } else if ( key == "roul_straight_wins" ) {
+            profile.Ach.RouletteStraightWins = number;
+        } else if ( key == "frim_max" ) {
+            profile.Ach.bFrimMaxLevel = number != 0;
+        } else if ( key == "been_hawaii" ) {
+            profile.Ach.bBeenHawaii = number != 0;
+        } else if ( key == "jump_100m" ) {
+            profile.Ach.bJumped100m = number != 0;
+        } else if ( key == "speed_400_5s" ) {
+            profile.Ach.bDrove400kmh5s = number != 0;
         } else if ( key.compare( 0, 5, "done_" ) == 0 ) {
             // done_<EVENT> = times earned (DBRewardXP events)
             profile.EventsDone[key.substr( 5 )] = number;
@@ -1054,6 +1091,25 @@ bool SaveProfile( const char *pReason ) {
         for ( const auto &event : profile.EventsDone ) {
             file << "done_" << event.first << " = " << event.second << "\n";
         }
+        // The achievements (achievements.h): the unlocked ids, then the stats
+        // their triggers read.
+        file << "achievements = ";
+        for ( size_t i = 0; i < profile.AchievementsDone.size(); i++ ) {
+            file << ( i > 0 ? "," : "" ) << profile.AchievementsDone[i];
+        }
+        file << "\n";
+        file << "km_driven = " << profile.Ach.KmDriven << "\n";
+        file << "cockpit_km = " << profile.Ach.CockpitKm << "\n";
+        file << "money_spent = " << static_cast<long long>( profile.Ach.MoneySpent ) << "\n";
+        file << "clothes_changes = " << profile.Ach.ClothesChanges << "\n";
+        file << "missions_done = " << profile.Ach.MissionsDone << "\n";
+        file << "impacts = " << profile.Ach.Impacts << "\n";
+        file << "frim_banked = " << profile.Ach.FrimBanked << "\n";
+        file << "roul_straight_wins = " << profile.Ach.RouletteStraightWins << "\n";
+        file << "frim_max = " << ( profile.Ach.bFrimMaxLevel ? 1 : 0 ) << "\n";
+        file << "been_hawaii = " << ( profile.Ach.bBeenHawaii ? 1 : 0 ) << "\n";
+        file << "jump_100m = " << ( profile.Ach.bJumped100m ? 1 : 0 ) << "\n";
+        file << "speed_400_5s = " << ( profile.Ach.bDrove400kmh5s ? 1 : 0 ) << "\n";
         for ( const auto &island : profile.ExploredRoads ) {
             file << "explored_" << island.first << " = ";
             for ( size_t i = 0; i < island.second.size(); i++ ) {

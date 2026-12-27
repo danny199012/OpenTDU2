@@ -212,6 +212,7 @@ void HairUi::pay() {
     hair.bChanged = pilosity.bChanged = false;
     // [CODE-dev 0xba0ef0] one haircut bought: counter + COLLECTION_HAIRCUTS_<n> (2 / 5 / 10 [DATA]).
     profile.NbHaircuts++;
+    profile.Ach.ClothesChanges++; // the achievements' Fashion Victim
     AwardCollectionMilestones( "COLLECTION_HAIRCUTS", profile.NbHaircuts );
     OTDU_LOG_INFO( "HairUi: paid $%d (hair %d colour %d, facial hair %d; money now $%d)\n", total, hair.BaseId, hair.BaseColor,
                    pilosity.BaseId, profile.Money );

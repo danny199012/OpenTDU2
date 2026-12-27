@@ -4,6 +4,37 @@ One directory, one repo, one agent at a time (`WORKSPACES.md`): **every agent
 appends its entry at the top of this file**, newest first, in the
 
 
+## Session 2026-12-27, Steam achievements (`main`)
+
+Owner: *"I was hoping you could start adding achievements to the game based off steam release and there icons please … I have open bully which recently got achievements added I want to try keep to that similar styling for toast pop ups I added a reference thanks but don't need the gamerscore added to it just the achievement, name, description and icon."* The reference image is Bully: Anniversary Edition's toast. Spec: `docs/re/achievements_spec.md`.
+
+### What changed
+- `source/game/achievements.{h,cpp}` (new) — the 57 Steam achievements as a table (id = the Steam api_name `ACHV_*`, name/description verbatim from the achievements page's embedded schema JSON), a `GameSystem` service (registered last in `tdu_instance.cpp` so the reverse shutdown frees the icon textures first) that evaluates triggers every tick, unlocks idempotently, saves, and queues toasts; the Bully-style toast renderer (`drawToasts`, own `begin(1280,720)`/`end()`, rounded panel + border via `drawTriangles` fans/line quads, icon via `LoadImageFileRGBA` + `createFromRGBA`, text via `gpFlash`'s Berlin Sans fonts). 35 achievements unlock today (Stat/Event/Predicate triggers), 22 online/casino-social ones are `Locked` (defined, shown, never unlock).
+- `player_profile.{h,cpp}` — `AchievementStats Ach` (km, cockpit km, money spent, clothes changes, missions, impacts, FRIM banked, roulette straight wins, FRIM max, Hawaii, jump, 400 km/h) + `AchievementsDone`; saved as `achievements =` and 12 stat keys. A save without the `achievements` key migrates silently on first tick (no toast flood).
+- `gm_freeride.cpp` — the per-frame feed (`AchievementsFeed`: speed, odometer, cockpit, island, FRIM level, car Y) built where the FRIM frame and `hudState` already exist; impacts counted at the traffic `resolveCollision` site (its scope closes before the feed site); `MissionsDone` at the Jane/Tess/duel wins; `FrimBanked` in the bank callback; `DrawAchievementToasts` at the end of `draw()` (topmost, never inside a photo).
+- `gm_shop.cpp` / `gm_casino.cpp` — the toast draw; `gm_casino.cpp` also counts a roulette straight-up win (`getWinningBets`).
+- `clothes_shop.cpp` / `hair_ui.cpp` / `interior_walk.cpp` — the Fashion Victim counter bumps.
+- `cheats.cpp` — F4 panel rows "Steam achievements" / "Reset achievements"; the service reads `-achunlock <id|all>` itself.
+- `tools/achievements_fetch.py` (new) — downloads the 57 icons from the Steam CDN into `<userdata>/achievements/` (NOTICE §6: no game art committed; the script is the provenance record). `-achievementsicons <dir>` overrides; missing icon = gold disc.
+- `build.ps1` — ninja-win moved off C: with Downloads; prefer `C:\Users\cuz_c\Downloads\ninja-win`, fall back to `G:\Downloads\ninja-win`.
+
+### Verified
+- `build-main\bin\opentdu2-main.exe -game C:\TDU2-Gamedata\TestDrive2 -userdata C:\temp\otdu2-ach-userdata -gm FREERIDE -skipcine -no3d -nopad -fixedtimestep -playername Test -achunlock ACHV_COLL_MILLIONAIRE -autoplay "40:shot=C:/OpenTDU2/_ach1.ppm" -exitframe 90` -> log `Achievements: unlocked 'Get rich or try driving' - ACHV_COLL_MILLIONAIRE (1 of 57)` and the toast on screen with the Steam icon (`docs/images/achievement_toast_millionaire.webp`).
+- Same command again -> no unlock line, toast region pixel-empty (idempotent).
+- Natural path: a `profile.sav` with the achievements key + `-money 1000001` -> the same toast from the evaluate loop (the wallet diff/predicate), save reason `achievement unlocked`.
+- Migration: a fresh save's already-true achievements (the caravan) unlock silently under one `achievements added` save.
+- Icons folder absent -> gold disc, and the toast widens with the description (`docs/images/achievement_toast_fallback.webp`).
+- `profile.sav` re-loads with no re-toast; `check-build` OK.
+
+### Ruled out (with the test that ruled it out)
+- `DBPlayerLevel` as the Level-60 threshold — the first rule variant unlocked Level 60 at 0 points (a fresh profile): the table is title-only, so every row's `_levelpointsneeded` reads 0 and `FindSkillLevelIndex` returns the last row. The law is the sum of the four skill levels (pause_menu.cpp `pushProgressData`); the spec names it so it is not re-derived.
+- The Steam community page's rendered rows as the icon source — its markup mis-pairs icons to names (the page sorts by global percent); the embedded JSON (`icon_achieved` per row) is authoritative, checked by eye (hibiscus = Aloha!, caravan = My Beautiful Caravan).
+
+### Not done / next
+- The achievements list screen: `pause_menu.cpp:101` already carries the movie's `achievement` icon frame; a Game Progress page listing `GetTable()` + `IsUnlocked` is the next step.
+- Toast chime (the reference plays a bell): the audio banks were not mined for a UI cue.
+- The locked 22 unlock as their modes land; `Events Accomplished` needs the mission list decoded (`Helping hand` uses the port's own mission counter meanwhile).
+
 ## Session 2026-11-26, tattoo compositor (`main`)
 
 Owner: "start with the tattoo compositor". New (not in TDU2): decals blended into the body skin texture. `source/game/avatar/tattoo.{h,cpp}`, `EdenAvatar::applyTattoos`, `PlayerProfile::Tattoos`; spec `docs/re/tattoo_spec.md`.

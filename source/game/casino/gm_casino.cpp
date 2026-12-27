@@ -4,6 +4,7 @@
 
 #include "flash/gs_flash.h"
 #include "database/gs_database.h"
+#include "game/achievements.h"
 #include "game/casino/casino_progression.h"
 #include "game/cinematic/gm_cin_viewer.h"
 #include "game/player_profile.h"
@@ -432,6 +433,13 @@ void GMCasino::reportRouletteRound() {
                            roulette.getLastPayout() );
         ReportCasinoEvent( eCasinoEvent::WinStreak, eCasinoGame::Roulette, 0,
                            rouletteStreak );
+        // The achievements' 1-in-38 Chance: a straight-up bet on the number.
+        for ( const CasinoRoulette::Placed &bet : roulette.getWinningBets() ) {
+            if ( bet.Bet == CasinoRoulette::eBet::Straight ) {
+                profile.Ach.RouletteStraightWins++;
+                OTDU_LOG_INFO( "Achievements: straight-up %d won\n", number );
+            }
+        }
     } else {
         rouletteStreak = 0;
     }
@@ -2005,6 +2013,8 @@ void GMCasino::draw() {
     if ( pauseMenu.isOpen() ) {
         pauseMenu.draw( renderer );
     }
+    // The achievements' toast (a win here can unlock one).
+    DrawAchievementToasts( renderer );
 }
 
 void GMCasino::drawHeader( Renderer2D &renderer,

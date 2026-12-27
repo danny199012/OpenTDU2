@@ -13,6 +13,7 @@
 #include "game/casino/casino_trip.h"
 #include "game/cinematic/gm_cin_viewer.h"
 #include "game/command_resolver.h"
+#include "game/achievements.h"
 #include "game/freeride/car_wash.h"
 #include "game/freeride/phone_calls.h"
 #include "game/freeride/cruising_zones.h"
@@ -4558,6 +4559,7 @@ void GMFreeRide::tickLicenseTest( float deltaTime ) {
                 AwardSkillEvent( ( "RACING_DUEL_" + pActiveDuel->Class ).c_str() );
                 hud.showDiscovery( "Duel won against " + pActiveDuel->Rival );
                 grantDuelCar( *pActiveDuel );
+                GetPlayerProfile().Ach.MissionsDone += 1; // the achievements' Helping hand
                 SaveProfile( "duel won" );
             }
             const DuelSpot *pFinished = pActiveDuel;
@@ -6328,6 +6330,7 @@ void GMFreeRide::finishTessMission() {
     cine.Kind = 2;
     cine.bStoryCallback = true;
     GetPlayerProfile().StoryStep = 5;
+    GetPlayerProfile().Ach.MissionsDone += 1; // the achievements' Helping hand
     SaveProfile( "story step 5" );
     pGameInstance->setNextGameMode( eGameMode::GM_Cine );
 }
@@ -6462,6 +6465,7 @@ void GMFreeRide::finishJaneMission( bool bWon ) {
     if ( bWon ) {
         GetPlayerProfile().Money += reward;
         GetPlayerProfile().PhoneState["JaneDone"] = 1; // EVENT_JANE stops ringing
+        GetPlayerProfile().Ach.MissionsDone += 1;      // the achievements' Helping hand
         SaveProfile( "Jane event" );
     }
     hud.setCountdown( 0.0f );
@@ -8579,6 +8583,7 @@ void GMFreeRide::tick( float deltaTime ) {
                 vehicle.addVelocity( deltaVelocity );
                 riskFrame.bCrash = true;
                 bTrafficCrash = true;
+                GetPlayerProfile().Ach.Impacts++; // the achievements' Reckless Driver (contact with a traffic car)
                 if ( deltaVelocity.length() > 1e-3f ) {
                     trafficHitDirection = deltaVelocity * ( -1.0f / deltaVelocity.length() );
                 }
@@ -8631,6 +8636,7 @@ void GMFreeRide::tick( float deltaTime ) {
                 bBankWired = true;
                 risk.setOnBank( []( int32_t amount ) {
                     GetPlayerProfile().Money += amount;
+                    GetPlayerProfile().Ach.FrimBanked += amount; // the achievements' Easy Money
                     SaveProfile( "FRIM bank" );
                 } );
                 hud.setBankCommandCallback( [ this ]( const std::string &command ) { risk.onBankFSCommand( command ); } );
@@ -9174,6 +9180,20 @@ void GMFreeRide::tick( float deltaTime ) {
     hudState.CameraMode = chase.getMode();
     hudState.OdometerKm = vehicle.getOdometer() / 1000.0f;
     const Vector3f carPosition = carWorld.getTranslation();
+    // The achievements' counters (achievements.h): the drive's frame, the same
+    // values the FRIM frame and the HUD already carry.
+    {
+        AchievementsFeed feed;
+        feed.DeltaTime = deltaTime;
+        feed.SpeedKmh = hudState.SpeedKmh;
+        feed.OdometerMetres = vehicle.getOdometer();
+        feed.bCockpit = hudState.CameraMode == 0x17 || hudState.CameraMode == 0x2b; // freeride_hud's cockpit modes
+        feed.bOnGround = vehicle.isOnGround();
+        feed.HeightY = carPosition.y;
+        feed.pIsland = islandName.c_str();
+        feed.RiskLevel = risk.getLevel();
+        GetAchievements().feedFreeRide( feed );
+    }
     tickPhotoHint( deltaTime, carPosition );
     // test: -phototest <n> frames spot n of this island exactly (from its viewpoint, aimed at the subject).
     if ( const char *pPhotoTest = CmdLine::GetArgValue( "-phototest" ) ) {
@@ -10938,6 +10958,9 @@ void GMFreeRide::draw() {
     if ( pauseMenu.isOpen() || mapScreen.isOpen() ) {
         hud.drawSavingLogo( renderer );
     }
+    // The achievements' toast: topmost, like the Steam overlay (never inside a
+    // photo: the shutter frame is captured in photoCamera.drawUi above).
+    DrawAchievementToasts( renderer );
     // C_FADE_FREERIDE ("fade_blanc"): out to white, then the cinematic's
     // shot fade back in from white (FadeType 1, 2.5 s).
     float whiteAlpha = -1.0f;

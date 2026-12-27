@@ -1454,6 +1454,7 @@ void InteriorWalk::onUiCommand( const std::string &command, const std::string &a
                 }
             }
             profile.WornClothes[closetPartType] = closetItems[static_cast<size_t>( closetIndex )];
+            profile.Ach.ClothesChanges++; // the achievements' Fashion Victim
             const ClotheItem *pItem = FindClothe( closetItems[static_cast<size_t>( closetIndex )] );
             OTDU_LOG_INFO( "InteriorWalk: wearing %d '%s' (_parttype %d)\n", closetItems[static_cast<size_t>( closetIndex )],
                            pItem != nullptr ? pItem->Name.c_str() : "?", closetPartType );

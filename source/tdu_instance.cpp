@@ -22,6 +22,7 @@
 #include "system/cmd_line.h"
 
 #include "game/bootmenu/gm_login.h"
+#include "game/achievements.h"
 #include "game/avatarchoice/gm_avatar_choice.h"
 #include "game/firstwalkmode/gm_first_walk_mode.h"
 #include "game/cinematic/gm_cin_viewer.h"
@@ -265,8 +266,12 @@ bool TestDriveGameInstance::initialize() {
 
     // Initialization order matters (FUN_ order of the original game services
     // list: file system, config, database...).
+    // The achievements service is the port's own (the Steam list, the Bully
+    // toast): last, so its terminate (the icon textures) runs first in the
+    // reverse shutdown, while the render device is alive.
     services = { pFile.get(),  pConfig.get(),  pDatabase.get(), pRender.get(),
-                 pInput.get(), pPhysics.get(), pFlash.get(),    pImGui.get() };
+                 pInput.get(), pPhysics.get(), pFlash.get(),    pImGui.get(),
+                 &GetAchievements() };
 
     for ( GameSystem *pService : services ) {
         OTDU_LOG_INFO( "Initializing service '%s'...\n", pService->getName() );

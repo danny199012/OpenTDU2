@@ -24,8 +24,16 @@ param(
 $ErrorActionPreference = 'Continue'
 
 # Neither ninja nor rc.exe is on PATH for a fresh shell, and the configure needs
-# the absolute path to ninja (CLAUDE.md "Run and verify").
-$ninjaDir = 'C:\Users\cuz_c\Downloads\ninja-win'
+# the absolute path to ninja (CLAUDE.md "Run and verify"). ninja-win moved off
+# C: with the rest of Downloads (the owner's E & G drives); prefer the old
+# path when it is still there, else the new one.
+$ninjaDir = if ( Test-Path 'C:\Users\cuz_c\Downloads\ninja-win\ninja.exe' ) {
+    'C:\Users\cuz_c\Downloads\ninja-win'
+} elseif ( Test-Path 'G:\Downloads\ninja-win\ninja.exe' ) {
+    'G:\Downloads\ninja-win'
+} else {
+    'C:\Users\cuz_c\Downloads\ninja-win'
+}
 $sdkBin   = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64'
 foreach ($d in @($ninjaDir, $sdkBin)) {
     if (Test-Path $d) { $env:PATH = "$d;$env:PATH" } else { Write-Warning "missing: $d" }

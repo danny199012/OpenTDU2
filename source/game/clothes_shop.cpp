@@ -162,6 +162,7 @@ void ClothesMenu::buySelected() {
     } else {
         profile.Money -= item.Price;
         profile.OwnedClothes.push_back( item.Id );
+        profile.Ach.ClothesChanges++; // the achievements' Fashion Victim
         message = "Bought: " + item.Name;
         PlayFrontEndCue( "valid" );
         OTDU_LOG_INFO( "Clothes: bought '%s' (id %d) for $%d (money now $%d)\n", item.Name.c_str(), item.Id, item.Price,

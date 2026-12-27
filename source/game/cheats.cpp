@@ -3,6 +3,7 @@
 
 #include "debug/gs_imgui.h"
 #include "filesystem/gs_file.h"
+#include "game/achievements.h"
 #include "game/car_shop.h"
 #include "game/clothes_shop.h"
 #include "game/player_profile.h"
@@ -673,6 +674,16 @@ void Cheats::drawUI( const char *pModeName ) {
         }
         if ( ImGui::Button( "All achievements" ) ) {
             awardAllAchievements();
+        }
+        ImGui::SameLine();
+        // The Steam release's achievements (achievements.h): unlock / reset the
+        // port's own list (the toasts queue, one at a time).
+        if ( ImGui::Button( "Steam achievements" ) ) {
+            GetAchievements().unlockAll( true );
+        }
+        ImGui::SameLine();
+        if ( ImGui::Button( "Reset achievements" ) ) {
+            GetAchievements().resetAll();
         }
         ImGui::SameLine();
         bool bBuyable = isAllCarsBuyable();

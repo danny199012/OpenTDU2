@@ -10,6 +10,7 @@
 #include "database/gs_database.h"
 #include "flash/flash_player.h"
 #include "game/car_shop.h"
+#include "game/achievements.h"
 #include "game/house_shop.h"
 #include "game/licenses.h"
 #include "game/player_profile.h"
@@ -2516,4 +2517,6 @@ void GMShop::draw() {
     } else if ( bLoaded ) {
         scene.drawUi();
     }
+    // The achievements' toast (a purchase can unlock one here).
+    DrawAchievementToasts( gpRender->get2DRenderer() );
 }

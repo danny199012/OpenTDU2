@@ -80,6 +80,27 @@ struct OwnedCar {
     float Km = 0.0f;
 };
 
+// The achievements' lifetime counters (the Steam release's trigger stats,
+// source/game/achievements.h): the port's own until the retail save's
+// StatisticsData section is decoded (docs/re/achievements_spec.md). Saved to
+// profile.sav as km_driven, cockpit_km, money_spent, clothes_changes,
+// missions_done, impacts, frim_banked, roul_straight_wins, frim_max,
+// been_hawaii, jump_100m, speed_400_5s.
+struct AchievementStats {
+    float KmDriven = 0.0f;
+    float CockpitKm = 0.0f;
+    int64_t MoneySpent = 0;
+    int32_t ClothesChanges = 0;
+    int32_t MissionsDone = 0;
+    int32_t Impacts = 0;
+    int32_t FrimBanked = 0;
+    int32_t RouletteStraightWins = 0;
+    bool bFrimMaxLevel = false;
+    bool bBeenHawaii = false;
+    bool bJumped100m = false;
+    bool bDrove400kmh5s = false;
+};
+
 // Player profile data shared between the game modes (profile+0x30 avatar
 // configuration, profile+0xc1 name). Saved to <userdata>/profile.sav.
 struct PlayerProfile {
@@ -300,6 +321,10 @@ std::map<int32_t, TunerCarParts> OwnedCarTunerParts;
     float MoneyTransferTimer = -1.0f;
     // FUN_00abe0e0 statistics: money earned per reason (index < 28).
     int32_t MoneyEarned[28] = {};
+    // The achievements (source/game/achievements.h): the unlocked ids (saved
+    // as achievements = <id>,...) and the lifetime counters their triggers read.
+    std::vector<std::string> AchievementsDone;
+    AchievementStats Ach;
 };
 
 PlayerProfile &GetPlayerProfile();
